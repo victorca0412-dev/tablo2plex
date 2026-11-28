@@ -15,3 +15,11 @@ services:
       - LOG_LEVEL=info
     volumes:
       - ./output:/output
+    # Lets Warden's containers scanner flag a hung proxy as "unhealthy".
+    # /discover.json is excluded from the app's request log, so this is silent.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-m", "5", "http://127.0.0.1:8181/discover.json"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s

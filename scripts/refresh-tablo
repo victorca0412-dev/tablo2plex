@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# refresh-tablo: re-read the channel lineup from the Tablo (after a channel
+# rescan on the Tablo), then restart tablo2plex so it serves the new list.
+# Plex still needs: Settings > Live TV & DVR > the tuner > Scan Channels.
+set -euo pipefail
+
+DIR="${TABLO2PLEX_DIR:-$HOME/tablo2plex}"
+URL="http://127.0.0.1:8181"
+LINEUP="$DIR/output/lineup.json"
+
+count() { curl -fsS -m 10 "$URL/lineup.json" 2>/dev/null | python3 -c 'import sys,json; print(len(json.load(sys.stdin)))' 2>/dev/null || echo "?"; }
+
+cd "$DIR"
+[ -f output/creds.bin ] || { echo "No output/creds.bin - log in first: docker compose run --rm -it tablo2plex"; exit 1; }
+
+before=$(count)
+old_mtime=$(stat -c %Y "$LINEUP" 2>/dev/null || echo 0)
+
+echo "Fetching the channel lineup from the Tablo..."
+# -T: no TTY, so a missing/expired login fails fast instead of waiting at a prompt
+docker compose run --rm -T tablo2plex node app.js --lineup
+
+new_mtime=$(stat -c %Y "$LINEUP" 2>/dev/null || echo 0)
+if [ "$new_mtime" -le "$old_mtime" ]; then
+  echo "ERROR: lineup.json was not rewritten - the Tablo refresh failed (see output above)."
+  echo "If it mentions login/credentials, log in again: docker compose run --rm -it tablo2plex"
+  exit 1
+fi
+
+echo "Restarting tablo2plex to load the new lineup..."
+docker compose restart >/dev/null
+for _ in $(seq 1 30); do curl -fsS -m 2 "$URL/discover.json" >/dev/null 2>&1 && break; sleep 2; done
+
+after=$(count)
+echo "Done. Channels: $before -> $after"
+echo "Now in Plex: Settings > Live TV & DVR > Tablo 4th Gen Proxy > Scan Channels"
