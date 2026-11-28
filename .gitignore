@@ -4,7 +4,6 @@ node_modules/
 logs/*
 !logs/README.md
 # personal files
-package-lock.json
 creds.bin
 schedule_lineup.json
 lineup.json
