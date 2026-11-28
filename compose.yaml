@@ -1,0 +1,17 @@
+# Homelab deploy (192.168.0.221, ~/tablo2plex). LAN only: never put this behind Caddy.
+# First run, once:  mkdir -m 700 output && docker compose build && docker compose run --rm -it tablo2plex
+# Then:             docker compose up -d
+services:
+  tablo2plex:
+    build: .
+    image: tablo2plex:homelab
+    container_name: tablo2plex
+    restart: unless-stopped
+    ports:
+      - "8181:8181/tcp"
+    environment:
+      # Address Plex is told to stream from (discover.json BaseURL).
+      - IP_ADDRESS=192.168.0.221
+      - LOG_LEVEL=info
+    volumes:
+      - ./output:/output

@@ -16,4 +16,4 @@ tempGuide/*
 guide.xml
 schedule_guide.json
 #test files
-test*
+test*output/

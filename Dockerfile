@@ -2,36 +2,44 @@ FROM node:24
 
 WORKDIR /app
 
-COPY package.json /app
-
-# install required node modules
-RUN npm install
-
 # install ffmpeg
-RUN apt update && apt install -y --no-install-recommends \
+RUN apt-get update && apt-get install -y --no-install-recommends \
   ffmpeg \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/*
+
+# install the exact dependency versions from the lockfile.
+# npm records the GitHub-hosted keypress dep as git+ssh; there are no ssh keys
+# in a build, so fetch it over https (still pinned to the locked commit).
+COPY package.json package-lock.json /app/
+RUN git config --global url."https://github.com/".insteadOf "ssh://git@github.com/" \
+  && npm ci --omit=dev --ignore-scripts \
+  && npm cache clean --force
 
 COPY . /app
 
 EXPOSE 8181
 
-# create output directory (for mounted volume)
-RUN mkdir /output
+# /output holds creds.bin (Tablo account token), lineup and .env; owned by the
+# non-root node user (uid 1000). Mount a host dir owned by uid 1000, mode 700.
+RUN mkdir /output && chown node:node /output
+USER node
 
-# set .env variables that can be overridden
-ENV NAME="Tablo 4th Gen Proxy" \
+# Every option reads its env var directly (commander .env()). There are
+# deliberately NO USER_NAME/USER_PASS defaults: with no creds.bin the app
+# prompts for email/password, so run the first login interactively:
+#   docker compose run --rm -it tablo2plex
+ENV OUT_DIR="/output" \
+    PORT="8181" \
+    NAME="Tablo 4th Gen Proxy" \
     DEVICE_ID="12345678" \
-    LINEUP_UPDATE_INTERVAL=30 \
+    LINEUP_UPDATE_INTERVAL="30" \
     CREATE_XML="false" \
-    GUIDE_DAYS=2 \
+    GUIDE_DAYS="2" \
     INCLUDE_PSEUDOTV_GUIDE="false" \
-    LOG_LEVEL="error" \
-    SAVE_LOG="true" \
-    USER_NAME="user" \
-    USER_PASS="pass" \
-    GUIDE_UPDATE_INTERVAL=24 \
+    LOG_LEVEL="info" \
+    SAVE_LOG="false" \
+    GUIDE_UPDATE_INTERVAL="24" \
     INCLUDE_OTT="true"
 
-CMD node app.js --name $NAME --id $DEVICE_ID --channels $LINEUP_UPDATE_INTERVAL --xml $CREATE_XML --days $GUIDE_DAYS --pseudo $INCLUDE_PSEUDOTV_GUIDE --level $LOG_LEVEL --log $SAVE_LOG --outdir /output --user $USER_NAME --pass $USER_PASS --guide $GUIDE_UPDATE_INTERVAL --ott $INCLUDE_OTT
+CMD ["node", "app.js"]

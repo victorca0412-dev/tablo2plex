@@ -866,6 +866,9 @@ async function reqCreds() {
 
     FS.writeFile(encryCreds, CONST.CREDS_FILE);
 
+    // creds.bin holds a reusable Tablo account token and the key is public: owner-only.
+    try { fs.chmodSync(CONST.CREDS_FILE, 0o600); } catch (e) { Logger.error(`Could not restrict ${CONST.CREDS_FILE} permissions`); }
+
     Logger.info(`Credentials successfully encrypted! Ready to use the server!`);
 
     return 1;
