@@ -20,9 +20,13 @@ COPY . /app
 
 EXPOSE 8181
 
-# /output holds creds.bin (Tablo account token), lineup and .env; owned by the
-# non-root node user (uid 1000). Mount a host dir owned by uid 1000, mode 700.
-RUN mkdir /output && chown node:node /output
+# The app keeps a .env in its working dir (/app) and may append missing keys;
+# real values come from ENV below, which dotenv never overrides.
+# /output holds creds.bin (Tablo account token) and the lineup/guide files;
+# owned by the non-root node user (uid 1000). Mount a host dir owned by
+# uid 1000, mode 700.
+RUN mkdir /output && chown node:node /output \
+  && cp /app/.env.example /app/.env && chown node:node /app/.env
 USER node
 
 # Every option reads its env var directly (commander .env()). There are
