@@ -16,6 +16,7 @@ const {
     _guide_serve,
 } = require("./Device");
 const Logger = require('./Logger');
+const { _refresh_lineup } = require('./Refresh');
 
 /**
  * basic middleware
@@ -128,6 +129,11 @@ async function runServer() {
 
         app.get("/lineup_status.json", async (req, res) => {
             return await _lineup_status(req, res);
+        })
+
+        // Homelab: Homepage "refresh channels" button
+        app.get("/refresh-lineup", async (req, res) => {
+            return await _refresh_lineup(req, res);
         })
 
         app.get("/channel/:channelId", async (req, res) => {

@@ -1341,6 +1341,14 @@ async function parseLineup(lineup = undefined) {
     var lineupParse = lineup ?? FS.readJSON(LINEUP_FILE);
 
     try {
+        // Homelab: start from an empty map so channels dropped by a Tablo rescan
+        // disappear on an in-process refresh (/refresh-lineup), not just on restart.
+        if (Array.isArray(lineupParse)) {
+            for (const key of Object.keys(LINEUP_DATA)) {
+                delete LINEUP_DATA[key];
+            }
+        }
+
         for (let i = 0; i < lineupParse.length; i++) {
             const el = lineupParse[i];
 
@@ -1457,7 +1465,17 @@ async function makeLineup() {
     }
 };
 
+/**
+ * Homelab: number of channels currently served in lineup.json.
+ *
+ * @returns {number}
+ */
+function lineupCount() {
+    return Object.keys(LINEUP_DATA).length;
+}
+
 module.exports = {
+    lineupCount,
     startUpMessage,
     makeDiscover,
     _lineup,
